@@ -1,0 +1,11 @@
+__pycache__/
+*.db
+*.db-wal
+*.db-shm
+
+# Location history exported from a phone
+/*.json
+/*.zip
+Timeline*.json
+location-history*.json
+Records*.json

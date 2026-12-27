@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoTagger</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script src="leaflet/leaflet.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>PhotoTagger</h1>
+  <p id="status" role="status">Loading…</p>
+  <button id="folder" data-hint="Choose which photo folder PhotoTagger works on. You can also go back to a folder you scanned before, or remove what the app remembers about one. Your photos are not moved or changed." type="button">Choose folder</button>
+  <button id="scan" data-hint="Look for photos you added, changed, moved or deleted since the last scan, then update the lists. It only reads your photos. This also happens by itself every hour while the app is running." type="button">Scan now</button>
+  <button id="rescan" data-hint="Read every photo again, not only new and changed ones. This takes much longer than Scan now, so use it only if the lists look wrong. Planned changes are kept, and no photo is changed." type="button">Rescan everything</button>
+  <button id="timeline" data-hint="Add the location history from your phone. For photos without a place, the app then suggests where your phone was at that moment. The file is read on this computer and is not sent anywhere." type="button">Google Timeline…</button>
+  <button id="stop" data-hint="Stop the scan after the photos being read right now. What it has read so far is kept. The hourly scans pause too, until you scan again or restart the app." type="button" hidden>Stop scan</button>
+  <button id="quit" data-hint="Stop PhotoTagger. Your records and planned changes are kept, and the hourly scans stop until you start it again. Closing this tab alone leaves it running." type="button">Quit</button>
+  <p id="where" hidden>Folder: <strong id="where-path"></strong> and its subfolders<span id="where-more"></span></p>
+  <progress id="progress" aria-label="Scan progress" hidden></progress>
+</header>
+<div id="work" hidden>
+  <nav aria-label="Which photos">
+    <button type="button" data-view="new" data-hint="Photos and videos added after the first scan that have a problem, such as no date or no place. Start here after you add photos from your phone, family or WhatsApp." aria-pressed="true">New <span id="n-new"></span></button>
+    <button type="button" data-view="existing" data-hint="Photos that were already in the folder at the first scan and have a problem, such as no date or no place. You can fix them the same way as new ones." aria-pressed="false">Existing <span id="n-existing"></span></button>
+    <button type="button" data-view="planned" data-hint="Changes you chose that are not in your photos yet. Check them here, then press Apply to write them." aria-pressed="false">Planned <span id="n-planned"></span></button>
+    <button type="button" data-view="history" data-hint="Every change the app has written to your photos, newest first. You can undo each one here." aria-pressed="false">History</button>
+    <button type="button" data-view="all" data-hint="Browse all your photos and videos, with or without problems, newest first. Click one to see it large with its metadata beside it. There you can change its date or place, and step to the next photo." aria-pressed="false">Gallery <span id="n-all"></span></button>
+    <button type="button" data-view="map" data-hint="Show your whole collection on one map. Each circle says how many photos were taken there. Click a circle to zoom in and see its photos. Type a folder name in the search box to see one trip." aria-pressed="false">Map</button>
+    <button type="button" data-view="day" data-hint="Compare one day's photos with where your phone was, on a map. Photos far from your phone stand out in red, so you can catch a wrong place or a wrong date. Drag a photo on the map or right-click it to fix it. This works best after you add your Google Timeline." aria-pressed="false">Day check</button>
+    <button id="videos" type="button" aria-pressed="false" data-hint="Show only videos under New, Existing, Gallery and Map. It works together with the buttons below: turn it on and press No place to find the videos without a location. Press it again to show photos too.">Videos only</button>
+    <input id="search" type="search" placeholder="Find by folder or filename" aria-label="Find by folder or filename">
+  </nav>
+  <div id="filters" role="group" aria-label="Filter by problem"></div>
+  <main>
+    <section id="first" aria-labelledby="first-title" hidden>
+      <h2 id="first-title">Is this the right folder?</h2>
+      <p id="first-path"></p>
+      <p>The first scan reads only this folder and its subfolders, and changes nothing. Photos already there are listed under Existing, and photos you add later under New.</p>
+      <div class="tools">
+        <button id="first-start" data-hint="Start reading the photos in this folder and its subfolders. This can take several minutes for a large library. It only reads, so no photo is changed, and you can stop it at any time." type="button" class="main"></button>
+        <button id="first-change" data-hint="Pick a different folder before anything is scanned." type="button">Choose another folder</button>
+      </div>
+    </section>
+    <div id="apply-box" hidden>
+      <p id="apply-text"></p>
+      <button id="apply-open" data-hint="Write the planned changes into your photo files. You see a summary first and must confirm. An untouched copy of every file is kept, so you can undo this later from History." type="button" class="main"></button>
+    </div>
+    <div id="outcome" role="status" hidden></div>
+    <p id="empty" hidden></p>
+    <div id="collection" class="split" hidden>
+      <div>
+        <div id="collection-map" class="bigmap"></div>
+        <p id="collection-count" role="status"></p>
+        <p id="collection-note"></p>
+      </div>
+      <div id="collection-side" class="side">
+        <p id="collection-text"></p>
+        <div id="collection-list" class="grid small"></div>
+      </div>
+    </div>
+    <div id="day" hidden>
+      <div class="tools">
+        <button id="day-previous" data-hint="Go to the last earlier day that has photos." type="button">← Earlier day</button>
+        <input id="day-date" type="date" aria-label="Day" data-hint="Pick the day to look at.">
+        <button id="day-next" data-hint="Go to the next later day that has photos." type="button">Later day →</button>
+        <button id="day-previousOdd" data-hint="Jump back to the last earlier day with a photo whose hand-set place is more than 50 km from where your phone was." type="button">← Earlier mismatch</button>
+        <button id="day-nextOdd" data-hint="Jump ahead to the next later day with a photo whose hand-set place is more than 50 km from where your phone was." type="button">Later mismatch →</button>
+      </div>
+      <p id="day-text" role="status"></p>
+      <div class="split">
+        <div><div id="day-map" class="bigmap"></div><p>Blue: your phone's path and stops. Red dashes: how far a photo is from your phone. Drag a photo to move it, or right-click for more.</p></div>
+        <div class="side"><div id="day-list" class="grid small"></div></div>
+      </div>
+    </div>
+    <div id="list"></div>
+    <div id="pages" hidden>
+      <button id="prev" data-hint="Go back to the previous page of photos. Your selection is kept." type="button">Previous</button>
+      <span id="page"></span>
+      <button id="next" data-hint="Go to the next page of photos. Your selection is kept, so you can select photos on several pages." type="button">Next</button>
+    </div>
+  </main>
+  <footer id="bar">
+    <div id="bar-head"><img id="bar-photo" alt="" hidden><p id="bar-text" role="status"></p></div>
+    <div class="tools">
+      <button id="all" data-hint="Select every photo on this page, so you can fix them together. Press it again to unselect them. Photos on other pages are not included." type="button">Select page</button>
+      <button id="clear" data-hint="Unselect all photos and forget the date and place you copied. Your planned changes stay." type="button">Clear</button>
+      <button id="gallery-open" data-hint="Fix the selected photos with the date or place of another photo. A gallery opens with photos taken closest in time first. Nothing is written yet: the change goes to Planned. Select one or more photos to use this." type="button" class="main">Copy from another photo…</button>
+      <button id="map-open" data-hint="Choose a place on a map for the selected photos. The map opens near your closest matching photos. Nothing is written yet: the place goes to Planned. If nothing is selected, you can copy a place now and paste it later." type="button">Pick on map</button>
+      <button id="copy" data-hint="Copy the date and place of the selected photo, to give them to other photos. Next, select the photos that should get them and press Paste." type="button">Copy to others</button>
+      <button id="use-hints" data-hint="Accept the suggested date and place for every selected photo that has a suggestion. Values you already planned are kept. Nothing is written yet: check them under Planned, then press Apply." type="button">Use suggestions</button>
+      <button id="aside" data-hint="Plan to move the selected copies out of your photo folder. The better photo stays where it is. The copies move only when you press Apply under Planned, and Undo in History brings them back." type="button">Move copies out</button>
+      <button id="unplan" data-hint="Cancel the planned changes for the selected photos. The photo files are not touched, and you can plan something else later." type="button">Remove from plan</button>
+      <span id="paste-what">
+        <label id="with-place" data-hint="Paste the copied place onto the selected photos."><input type="checkbox" id="use-place" checked> Place</label>
+        <label id="with-date" data-hint="Paste the copied date and time onto the selected photos. They all get the same time, so use this only for photos taken together."><input type="checkbox" id="use-date"> Date</label>
+      </span>
+      <button id="paste" data-hint="Give the copied place or date to the selected photos. Tick Place, Date or both to choose what is pasted. Nothing is written yet: the change goes to Planned." type="button" class="main">Paste</button>
+    </div>
+  </footer>
+</div>
+
+<dialog id="folder-dialog" aria-labelledby="folder-title">
+  <h2 id="folder-title">Choose your photo folder</h2>
+  <p>Only the folder you choose and its subfolders are scanned. The scan starts right away and only reads your photos.</p>
+  <form id="folder-form">
+    <input id="folder-path" type="text" aria-label="Folder path" autocomplete="off" spellcheck="false">
+    <button type="submit" data-hint="Open the folder you typed in the box and list the folders inside it. This does not scan anything yet.">Go</button>
+  </form>
+  <p id="folder-error" role="alert" hidden></p>
+  <div id="folder-list"></div>
+  <p id="folder-inside" hidden></p>
+  <div class="actions">
+    <button id="folder-cancel" data-hint="Close this window and keep working with the folder that is open now." type="button">Cancel</button>
+    <button id="folder-use" data-hint="Open the folder shown in the box above and start scanning it, including its subfolders. Scanning only reads your photos." type="button" class="main">Scan this folder</button>
+  </div>
+  <details id="folder-known" hidden>
+    <summary>Folders scanned before</summary>
+    <div id="folder-libraries"></div>
+  </details>
+</dialog>
+
+<dialog id="map-dialog" aria-labelledby="map-title">
+  <h2 id="map-title">Pick a place</h2>
+  <p id="map-start">Click the map, or click a dot to reuse a place from your photos.</p>
+  <div id="map-matches"></div>
+  <div id="map"></div>
+  <form id="map-form">
+    <input id="map-text" type="text" placeholder="Latitude, longitude" aria-label="Latitude, longitude" autocomplete="off">
+    <button type="submit" data-hint="Put the pin at the coordinates you typed, for example 48.85837, 2.29448. You can copy coordinates from another map app.">Show</button>
+  </form>
+  <p id="map-note" role="status"></p>
+  <div class="actions">
+    <button id="map-cancel" data-hint="Close the map without planning or copying a place." type="button">Cancel</button>
+    <button id="map-use" data-hint="Use the place where the pin is. For selected photos, it goes to Planned and is written only when you press Apply. With nothing selected, it is copied so you can paste it onto photos." type="button" class="main">Copy this place</button>
+  </div>
+</dialog>
+
+<dialog id="gallery-dialog" aria-labelledby="gallery-title">
+  <h2 id="gallery-title">Copy from another photo</h2>
+  <div id="gallery-targets"></div>
+  <div class="tools">
+    <span>Copy:</span>
+    <label data-hint="Copy where the picked photo was taken. Only photos that have a place are shown."><input type="checkbox" id="gallery-place"> Place</label>
+    <label data-hint="Copy when the picked photo was taken. All your photos get exactly that date and time. Only photos that have a date are shown."><input type="checkbox" id="gallery-date"> Date and time</label>
+    <button id="gallery-time" data-hint="Show the photos taken closest in time to yours first. This is usually the best way to find where a photo was taken." type="button" data-sort="time">Closest in time</button>
+    <button id="gallery-folder" data-hint="Show photos from the same folder first, then the rest. Useful when the date is missing or wrong but the folder holds one trip or event." type="button" data-sort="folder">Same folder first</button>
+    <input id="gallery-search" type="search" placeholder="Find by folder or filename" aria-label="Find by folder or filename">
+  </div>
+  <p id="gallery-note" role="status"></p>
+  <div id="gallery-body">
+    <div id="gallery-list"></div>
+    <div id="gallery-preview">
+      <p id="gallery-hint">Click a photo to see where and when it was taken.</p>
+      <div id="gallery-chosen" hidden>
+        <img id="gallery-large" alt="">
+        <p id="gallery-facts"></p>
+        <div id="gallery-map"></div>
+      </div>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="gallery-cancel" data-hint="Close the gallery without copying anything." type="button">Cancel</button>
+    <button id="gallery-use" data-hint="Give the ticked values of the photo you picked to your photos. Pick a photo first and tick Place, Date and time or both. Nothing is written yet: the change goes to Planned." type="button" class="main"></button>
+  </div>
+</dialog>
+
+<dialog id="zone-dialog" aria-labelledby="zone-title">
+  <h2 id="zone-title">Time zone of the video</h2>
+  <p>Videos store their date in UTC. The app needs the time zone where the video was taken to convert it.</p>
+  <input id="zone-text" type="text" list="zone-list" aria-label="Time zone" autocomplete="off" placeholder="America/Los_Angeles">
+  <datalist id="zone-list"></datalist>
+  <div class="actions">
+    <button id="zone-cancel" data-hint="Close this window and keep the current time zone." type="button">Cancel</button>
+    <button id="zone-use" data-hint="Use the time zone in the box for this video's planned date. The clock time stays the same. Pick the zone where the video was taken, for example Asia/Kolkata." type="button" class="main">Use this time zone</button>
+  </div>
+</dialog>
+
+<dialog id="timeline-dialog" aria-labelledby="timeline-title">
+  <h2 id="timeline-title">Google Timeline</h2>
+  <p id="timeline-now"></p>
+  <p>Export the file on your phone, copy it to this computer but not into your photo folder, then choose it here:</p>
+  <ul>
+    <li><strong>Android</strong>Settings, Location, Location services, Timeline, Export Timeline data. The file is Timeline.json.</li>
+    <li><strong>iPhone</strong>Google Maps, your profile picture, Your Timeline, the three dots, Location and privacy settings, Export Timeline data. The file is location-history.json.</li>
+  </ul>
+  <p>It is read on this computer and never sent anywhere. Your phone may not have been where a family member took a photo, so check those suggestions.</p>
+  <label>Exported file <input id="timeline-file" type="file" accept=".json,application/json"></label>
+  <p id="timeline-note" role="status"></p>
+  <div class="actions">
+    <button id="timeline-forget" data-hint="Delete the location history from this app and stop using it for suggestions. The exported file and your phone are not changed. You can add the file again later." type="button">Remove timeline</button>
+    <button id="timeline-close" data-hint="Close this window. Your timeline stays as it is." type="button">Close</button>
+    <button id="timeline-use" data-hint="Read the file you chose and renew the suggestions. It is added to what you imported before, so you can do this again after each trip. A large file can take a minute. No photo is changed." type="button" class="main">Use this file</button>
+  </div>
+</dialog>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button id="confirm-cancel" data-hint="Close this window. Nothing happens." type="button">Cancel</button>
+    <button id="confirm-ok" data-hint="Go ahead with what this window describes. If you are not sure, press Cancel." type="button" class="main"></button>
+  </div>
+</dialog>
+
+<dialog id="viewer" aria-label="Photo and its metadata">
+  <div id="viewer-photo">
+    <div id="viewer-stage"><img id="viewer-large" alt=""><p id="viewer-missing" hidden>No preview</p></div>
+    <div id="viewer-bar">
+      <button id="viewer-prev" data-hint="Go to the previous photo in this list. You can also press the left arrow key. If you changed something here, save or discard it first." type="button">← Previous</button>
+      <span id="viewer-at" role="status"></span>
+      <button id="viewer-next" data-hint="Go to the next photo in this list. You can also press the right arrow key. If you changed something here, save or discard it first." type="button">Next →</button>
+    </div>
+    <div id="viewer-strip"></div>
+  </div>
+  <div id="viewer-side">
+    <div id="viewer-head">
+      <div><h2 id="viewer-name"></h2><p id="viewer-folder"></p></div>
+      <button id="viewer-close" data-hint="Close the large picture and go back to the list. Changes you saved to the plan are kept. You can also press Escape." type="button">Close</button>
+    </div>
+    <form id="viewer-form">
+      <label>Date and time<input id="viewer-date" type="datetime-local" step="1" data-hint="When the photo was taken, in the local time of that place. Change it here, then press Save to plan."></label>
+      <label>Place (latitude, longitude)<input id="viewer-place" type="text" placeholder="48.85837, 2.29448" autocomplete="off" spellcheck="false" data-hint="Where the photo was taken. Type or paste coordinates here, or click the small map below. Then press Save to plan."></label>
+      <div id="viewer-map"></div>
+      <p class="facts">Click the map, or a blue dot of your phone's path, to put the pin there.</p>
+      <p id="viewer-note" role="status"></p>
+      <div class="tools">
+        <button id="viewer-save" data-hint="Add the date or place you changed here to Planned. Nothing is written to the photo yet: open Planned and press Apply to write it. You can undo that later from History." type="submit" class="main">Save to plan</button>
+        <button id="viewer-discard" data-hint="Forget what you changed here and show the earlier date and place again. Changes already in the plan are kept." type="button">Discard</button>
+        <button id="viewer-unplan" data-hint="Cancel the planned changes for this photo. The photo itself is not touched, and you can plan something else later." type="button">Remove from plan</button>
+      </div>
+    </form>
+    <div id="viewer-tools" class="tools"></div>
+    <div id="viewer-state"></div>
+    <div id="viewer-phone" hidden>
+      <h3>Your phone around then</h3>
+      <p id="viewer-phone-text"></p>
+      <ul id="viewer-stays"></ul>
+      <div class="tools">
+        <button id="viewer-phone-use" data-hint="Plan the place where your phone was when this photo was taken. Nothing is written yet: it goes to Planned. If someone else took the photo, your phone may have been somewhere else." type="button">Use phone's place</button>
+        <button id="viewer-day" data-hint="Close this view and see all photos of that day on a map, beside your phone's path." type="button">Check this day</button>
+      </div>
+    </div>
+    <h3>Metadata in the file</h3>
+    <dl id="viewer-facts"></dl>
+    <details id="viewer-all"><summary>Everything in the file</summary><dl id="viewer-tags"></dl></details>
+  </div>
+</dialog>
+
+<dialog id="photo-dialog" aria-label="Photo">
+  <img id="photo-large" alt="">
+  <p id="photo-name"></p>
+  <div class="actions"><span id="photo-ask"></span><button id="photo-close" data-hint="Close the large picture and go back to the list." type="button" class="main">Close</button></div>
+</dialog>
+<div id="menu" role="menu" aria-label="Actions" popover="manual"></div>
+<div id="tip" role="tooltip" popover="manual"></div>
+</body>
+</html>

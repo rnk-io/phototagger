@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phototagger"
+description = "Find and fix missing dates and places in your photos and videos, on your own computer"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "phototagger/static/leaflet/LICENSE"]
+requires-python = ">=3.11"
+dynamic = ["version"]
+
+[project.scripts]
+phototagger = "phototagger.__main__:main"
+
+[tool.setuptools]
+packages = ["phototagger"]
+
+[tool.setuptools.dynamic]
+version = { attr = "phototagger.__version__" }
+
+[tool.setuptools.package-data]
+phototagger = ["static/*", "static/leaflet/*"]
