@@ -151,6 +151,10 @@ python3 -m unittest
 
 They use generated pictures, and need exiftool and ffmpeg.
 
+## Support
+
+If PhotoTagger rescued your holiday photos, you can [buy me a coffee on Ko-fi](https://ko-fi.com/rnkio). ☕
+
 ## License
 
 [MIT](LICENSE). The included [Leaflet](https://leafletjs.com) 1.9.4 has its own [license](phototagger/static/leaflet/LICENSE).
