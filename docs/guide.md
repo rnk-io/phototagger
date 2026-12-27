@@ -2,7 +2,7 @@
 
 Finds photos and videos with missing or doubtful dates and places, and helps you fix them. It runs on your own computer and opens in your browser.
 
-**It asks before it writes.** Scanning only reads. Your photos change only when you press **Apply** and confirm, and only files added after the first scan can change.
+**It asks before it writes.** Scanning only reads. Your photos change only when you press **Apply** and confirm, and **History** can undo it.
 
 ## Start it
 
@@ -59,6 +59,8 @@ Video dates are often stored in UTC, so a video taken late in the evening can sh
 
 ## Suggestions
 
+![New photos with suggested places and the reason for each](images/suggestions.jpg)
+
 After each scan, the app suggests missing dates and places and shows the reason on each photo. It uses only times, places, folders and filenames on your computer.
 
 - **Places** come from photos taken around the same time, then from the rest of the folder. A place the phone recorded wins over one that may be set by hand.
@@ -74,6 +76,8 @@ Small pictures under a suggestion or a planned change show the photos it comes f
 
 ## Gallery: look through your photos and edit one
 
+![A photo in large view with its date, place and phone location beside it](images/viewer.jpg)
+
 **Gallery** shows every photo and video, with or without problems, newest first or by folder. The search box and **Videos only** work there too. Click a photo to see it large with its metadata beside it. **View and edit** on any other list opens the same view.
 
 - Step through the list with **Previous**, **Next**, the arrow keys or the small pictures.
@@ -82,6 +86,8 @@ Small pictures under a suggestion or a planned change show the photos it comes f
 - Date and place can be changed. The rest of the metadata is only shown.
 
 ## Map: see where your photos were taken
+
+![The collection map with a group of photos open](images/map.jpg)
 
 **Map** shows the whole collection on one map. Each circle says how many photos were taken there. Click one to zoom in and see its photos, and click a photo to open it. Type a folder name in the search box to see one trip. Planned places appear after you apply them.
 
@@ -107,6 +113,8 @@ You can also go the other way: press **Copy to others** on a photo that is right
 Pasted values wait under **Planned**. Nothing is in your photos yet.
 
 ## Apply and undo
+
+![Planned changes waiting for Apply](images/planned.jpg)
 
 Open **Planned** and press **Apply**. For each file, the app:
 
@@ -165,6 +173,8 @@ The history is kept in `timeline.db` in the data folder, readable only by you, a
 When you open a photo large, **Your phone around then** says how far your phone was from the photo's place, and the small map shows its path in blue. Click a blue dot to use that spot, or press **Use phone's place**. **Check this day** opens the whole day.
 
 ### Day check
+
+![Day check with a mismatch and the right-click menu](images/day-check.jpg)
 
 **Day check** shows one day's photos on a map beside your phone's path. A photo more than 50 km from your phone gets a red border and a dashed line to where your phone was. **Later mismatch** and **Earlier mismatch** jump between days with such photos. They are also listed under **Far from your phone** in New and Existing.
 
