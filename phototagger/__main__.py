@@ -14,7 +14,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import launcher, scan, web
+from . import launcher, scan, session, web
 from .app import App
 from .config import ConfigError
 
@@ -50,13 +50,32 @@ def main() -> int:
     parser.add_argument("--scan-minutes", type=int, default=int(env("PHOTOTAGGER_SCAN_MINUTES", "60")),
                         help="minutes between scans, or 0 to scan only on request")  # fmt: skip
     parser.add_argument("--open", action="store_true", help="open the page in your browser")
+    parser.add_argument("--portable", metavar="FOLDER", help="run from this folder, and clear everything except written changes on Quit")
+    parser.add_argument("--link", nargs="?", help=argparse.SUPPRESS)  # what a phototagger: link holds, which is ignored
     args = parser.parse_args()
+    shared = Path(args.portable).resolve() if args.portable else None
+    if shared:
+        args.port = int(env("PHOTOTAGGER_PORT", "8421"))  # an installed PhotoTagger uses 8420
+        args.scan_minutes = 0  # only when asked
+        if args.command == "uninstall":
+            if _running(args.host, args.port) or session.folder().exists():
+                _tell("A session is still open on this computer. Start PhotoTagger, press Quit, and try again.")
+                return 1
+            print(launcher.unregister())
+            return 0
     if args.command in ("install", "uninstall"):
         print(launcher.install() if args.command == "install" else launcher.uninstall())
         return 0
     if not shutil.which("exiftool"):
         _tell("exiftool is not installed (on Fedora: sudo dnf install perl-Image-ExifTool)")
         return 2
+    if shared:
+        if args.open and _running(args.host, args.port):
+            webbrowser.open(f"http://{args.host}:{args.port}")
+            return 0
+        if sys.stdout.isatty():
+            _detach()
+        args.data = str(session.start())
 
     try:
         app = App(args.data, args.library)
@@ -67,6 +86,9 @@ def main() -> int:
             return 0
         password, tiles = env("PHOTOTAGGER_PASSWORD"), env("PHOTOTAGGER_TILES", web.TILES)
         server = web.make_server(app, args.host, args.port, password, tiles)
+        if shared:
+            app.shared = shared
+            launcher.register(shared)
     except (ConfigError, scan.ScanError, ValueError, OSError) as error:
         if isinstance(error, OSError) and error.errno == errno.EADDRINUSE:
             if args.open and _running(args.host, args.port):
@@ -79,14 +101,45 @@ def main() -> int:
     if args.scan_minutes:
         app.repeat(args.scan_minutes)
     address = f"http://{args.host}:{args.port}"
-    print(f"PhotoTagger is at {address}  (Ctrl+C stops it)", flush=True)
+    print(f"PhotoTagger is at {address}  ({'Quit in the page' if shared else 'Ctrl+C'} stops it)", flush=True)
     if args.open:
         threading.Timer(0.5, webbrowser.open, [address]).start()
+    _ready()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     return 0
+
+
+_told: int | None = None  # where the waiting terminal listens
+
+
+def _detach() -> None:
+    """Go on in the background, so that closing the terminal doesn't end the app."""
+    global _told
+    listen, _told = os.pipe()
+    if os.fork():
+        os.close(_told)
+        with os.fdopen(listen) as messages:
+            sys.stdout.write(messages.read())
+        sys.stdout.flush()
+        os._exit(0)
+    os.close(listen)
+    os.setsid()
+    nothing = os.open(os.devnull, os.O_RDWR)
+    os.dup2(nothing, 0)
+    os.dup2(_told, 1)
+    os.dup2(_told, 2)
+
+
+def _ready() -> None:
+    """Let the waiting terminal go."""
+    if _told is not None:
+        sys.stdout.flush()
+        nothing = os.open(os.devnull, os.O_RDWR)
+        for each in (1, 2, _told):
+            os.dup2(nothing, each)
 
 
 if __name__ == "__main__":

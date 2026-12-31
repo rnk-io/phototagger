@@ -184,3 +184,4 @@ input[type=date] { font: inherit; color: inherit; background: var(--card); borde
 .shot.far { border-color: #c2261a; }
 .shot.planned { border-color: #e08a00; }
 #viewer-stays { font-size: .85rem; margin-bottom: 8px; }
+.drives { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }

@@ -136,6 +136,16 @@ flowchart LR
     E -->|Undo| D
 ```
 
+## Run it from a shared folder
+
+The portable version is one folder for 64-bit Linux that holds everything, including Python, exiftool and ffmpeg. Keep it on a NAS or a USB drive, open `PhotoTagger.html` on any laptop and press **Start**. The first time on a laptop, run the command shown on that page once.
+
+It scans only the folder you choose. **Quit** clears the session: scans, planned changes, undo history and Google Timeline. Changes you applied stay in your photos. Build it with:
+
+```sh
+python3 portable/build.py PhotoTagger
+```
+
 ## Privacy
 
 There is no account, and the app collects nothing. Your photos, their metadata and your location history stay on your computer. Two things use the internet:

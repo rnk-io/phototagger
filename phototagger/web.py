@@ -18,8 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import db, metadata, names, rules, suggest, timeline, zones
-from .app import App, folders
+from . import db, metadata, names, rules, session, suggest, timeline, zones
+from .app import App, drives, folders
 from .config import Config, ConfigError
 
 STATIC = Path(__file__).parent / "static"
@@ -61,6 +61,7 @@ def summary(app: App, videos: bool = False) -> dict:
         "written": app.written,
         "outcome": app.outcome,
         "data": str(app.config.data) if app.config else None,
+        "portable": app.shared is not None,
     }
     if not app.config:
         return running
@@ -695,9 +696,11 @@ def make_server(app: App, host: str, port: int, password: str | None = None, til
                 self._json(summary(app, "videos" in query) | {"tiles": tiles, "lens": LENS})
             elif url.path == "/api/folders":
                 try:
-                    self._json(folders(query.get("path", "")) | {"libraries": app.libraries()})
+                    self._json(folders(query.get("path", "")) | {"libraries": app.libraries(), "drives": drives()})
                 except (ConfigError, ValueError, OSError) as error:
                     self._json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            elif url.path == "/api/session":
+                self._json(session.about(app.root))
             elif not app.config:
                 self.send_error(HTTPStatus.CONFLICT)
             elif url.path == "/api/files":
@@ -757,7 +760,7 @@ def make_server(app: App, host: str, port: int, password: str | None = None, til
                 elif path == "/api/quit":
                     if app.writing:
                         raise ConfigError("Photos are being written. Quit when that is done.")
-                    self._json({"stopped": True})
+                    self._json({"stopped": True, "aside": app.end_session() if app.shared else None})
                     threading.Thread(target=self.server.shutdown).start()
                 elif path == "/api/forget-timeline":
                     app.forget_timeline()

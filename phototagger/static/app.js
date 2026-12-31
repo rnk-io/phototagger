@@ -460,7 +460,7 @@ $("apply-open").onclick = () => {
     (out ? `${files(out)} will be moved out of your photo folder, because you marked ${out === 1 ? "it as a copy" : "them as copies"}. ` : "")
     + (old ? `${files(old)} ${old === 1 ? "was" : "were"} here before the first scan. ` : "")
     + (latest.sidecars ? `${files(latest.sidecars)} can't be edited, so a small .xmp file is saved beside ${latest.sidecars === 1 ? "it" : "each"} instead. ` : "")
-    + `This changes the files in ${latest.library}. If that folder syncs, the changes sync too. Each file is kept untouched in ${latest.data}/originals, so you can undo this from History.`,
+    + `This changes the files in ${latest.library}. If that folder syncs, the changes sync too. Each file is kept untouched in ${latest.data}/originals, so you can undo this from History${latest.portable ? " until you quit PhotoTagger" : ""}.`,
     `Apply to ${files(ready.length)}`,
     () => call("api/apply", { targets: ready }));
 };
@@ -1350,10 +1350,20 @@ document.addEventListener("keydown", (event) => {
   event.stopPropagation();
 }, true);
 
-$("quit").onclick = () => confirmThen("Quit PhotoTagger?", "Your records and planned changes are kept. Start it again from your app menu, or with start.sh.", "Quit", async () => {
-  await call("api/quit", {});
+async function quitText() {
+  if (!latest?.portable) return "Your records and planned changes are kept. Start it again from your app menu, or with start.sh.";
+  const { planned, undo, aside } = await call("api/session");
+  return ["Quitting clears this session: scans, planned changes, undo history and Google Timeline.",
+    planned && `${files(planned)} with planned changes will not be written.`,
+    undo && `Changes already applied to ${files(undo)} stay, but you can no longer undo them. To undo them, go to History first.`,
+    aside && `${files(aside)} that you moved out will be saved in the folder "Set aside", so nothing is deleted.`,
+  ].filter(Boolean).join(" ");
+}
+
+$("quit").onclick = async () => confirmThen("Quit PhotoTagger?", await quitText(), "Quit", async () => {
+  const { aside } = await call("api/quit", {});
   clearTimeout(refresh.timer);
-  document.body.replaceChildren(el("h1", "", "PhotoTagger has stopped"), el("p", "", "You can close this tab."));
+  document.body.replaceChildren(el("h1", "", "PhotoTagger has stopped"), el("p", "", `${aside ? `The copies you moved out are in ${aside}. ` : ""}You can close this tab.`));
 });
 
 /* Folder picker */
@@ -1370,6 +1380,7 @@ async function openFolder(path) {
     if (data.parent) rows.unshift(button("⬆ Up one folder", () => openFolder(data.parent), `Go up to ${data.parent}. This does not scan anything yet.`));
     if (!data.folders.length) rows.push(el("p", "", "No folders inside this one."));
     $("folder-list").replaceChildren(...rows);
+    $("folder-drives").replaceChildren(...data.drives.map((each) => button(each.name, () => openFolder(each.path), `Go to ${each.path}. This does not scan anything yet.`)));
     drawLibraries(data.libraries);
     return true;
   } catch (error) {
@@ -1393,7 +1404,7 @@ function drawLibraries(libraries) {
     const parts = [files(each.files), each.planned && `${each.planned} planned`, each.undo && `${each.undo} can be undone`, each.current && "open now"];
     row.append(el("span", "", `${each.path} · ${parts.filter(Boolean).join(" · ")}`));
     if (!each.current) row.append(button("Open", () => useFolder(each.path), "Switch to this folder. Its records and planned changes are still there, and a quick scan looks for new photos."));
-    row.append(button("Remove records…", () => {
+    if (!latest?.portable) row.append(button("Remove records…", () => {
       $("folder-dialog").close();
       const lost = [each.planned && `${files(each.planned)} with planned changes`, each.undo && `undo for ${files(each.undo)}`].filter(Boolean).join(" and ");
       confirmThen("Remove this folder's records?",

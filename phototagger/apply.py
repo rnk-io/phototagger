@@ -231,11 +231,28 @@ def _create(source: Path, target: Path) -> None:
     try:
         shutil.copyfile(source, temporary)
         _sync(temporary)
-        os.link(temporary, target)  # unlike a rename, this can't overwrite a file that just appeared
+        try:
+            os.link(temporary, target)  # unlike a rename, this can't overwrite a file that just appeared
+        except FileExistsError:
+            raise
+        except OSError:  # exFAT and many network shares have no hard links
+            _copy_new(temporary, target)
     except FileExistsError as error:
         raise Skip(f"{target.name} just appeared, so it was left alone.") from error
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _copy_new(source: Path, target: Path) -> None:
+    with open(target, "xb") as handle:  # fails if the file exists
+        try:
+            with open(source, "rb") as content:
+                shutil.copyfileobj(content, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
 
 
 def _aside_one(con: sqlite3.Connection, config: Config, batch: int, row: sqlite3.Row) -> None:
@@ -450,7 +467,7 @@ def _exiftool(lines: list[str], target: list[str]) -> None:
         said = [line.split(" - /")[0] for line in result.stderr.decode("utf-8", "replace").splitlines() if line.strip()]
         # Warnings come first, but they aren't why it stopped.
         errors = [line for line in said if line.startswith("Error")] or said or ["unknown error"]
-        kind = Damaged if any(line.startswith("Error: Error reading ") for line in errors) else Skip
+        kind = Damaged if any(line.startswith(("Error: Error reading ", "Error: [minor] Error reading ")) for line in errors) else Skip
         raise kind(f"exiftool couldn't write to it: {'; '.join(errors)}")
 
 

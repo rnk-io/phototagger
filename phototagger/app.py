@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import apply, db, rules, scan, timeline
+from . import apply, db, rules, scan, session, timeline
 from .config import Config, ConfigError
 
 
@@ -28,6 +28,7 @@ class App:
         self.written = 0
         self.outcome: dict | None = None  # of the last apply or undo
         self.error: str | None = None
+        self.shared: Path | None = None  # the folder the portable version runs from
         self._lock = threading.Lock()
         chosen = library or self._remembered()
         if chosen:
@@ -94,6 +95,23 @@ class App:
             finally:
                 con.close()
         return found
+
+    def end_session(self) -> str | None:
+        """For the portable version: clear everything it knows. Returns where copies that were moved out are now."""
+        if self.stop_scan():
+            for _ in range(600):
+                if not self.scanning:
+                    break
+                time.sleep(0.1)
+        with self._lock:
+            if self.scanning or self.writing:
+                raise ConfigError("A scan or write is running. Quit when it finishes.")
+            try:
+                saved = session.end(self.root, self.shared)
+            except session.Unfinished as error:
+                raise ConfigError(str(error)) from error
+            self.config, self.scope = None, ""
+            return saved
 
     def forget(self, library: str) -> None:
         """Delete the records and previews of one folder. Never touches photos, and keeps untouched copies."""
@@ -165,8 +183,8 @@ class App:
             self.scanning, self.stopped, self.error = True, False, None
             self._stop.clear()
             self._progress("finding", 0, 0)
-            config = self.config
-        threading.Thread(target=self._scan, args=(config, everything), daemon=True).start()
+            config, scope = self.config, self.scope
+        threading.Thread(target=self._scan, args=(config, everything, scope), daemon=True).start()
         return True
 
     def _scanned_before(self) -> bool:
@@ -187,9 +205,9 @@ class App:
     def stopping(self) -> bool:
         return self.scanning and self._stop.is_set()
 
-    def _scan(self, config: Config, everything: bool) -> None:
+    def _scan(self, config: Config, everything: bool, scope: str) -> None:
         try:
-            result = scan.scan(config, self._progress, self._stop.is_set, everything)
+            result = scan.scan(config, self._progress, self._stop.is_set, everything, scope)
             self.stopped = result.stopped
         except Exception as error:  # shown on the page instead of dying silently
             self.error = str(error)
@@ -233,6 +251,17 @@ class App:
                 time.sleep(minutes * 60)
 
         threading.Thread(target=loop, daemon=True).start()
+
+
+def drives() -> list[dict]:
+    """Places worth a button in the folder picker: Pictures, mounted shares and connected drives."""
+    found, user = [Path.home() / "Pictures", Path.home()], Path.home().name
+    for parent in (Path("/mnt"), Path("/run/media") / user, Path("/media") / user):
+        try:
+            found += sorted(each for each in parent.iterdir() if each.is_dir())
+        except OSError:
+            pass
+    return [{"path": str(each), "name": "Home" if each == Path.home() else each.name} for each in found if each.is_dir()]
 
 
 def folders(path: str) -> dict:

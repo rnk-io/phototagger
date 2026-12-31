@@ -1,0 +1,6 @@
+app/tools.tar.gz holds unchanged programs by others, without the parts PhotoTagger doesn't use:
+Python    https://github.com/astral-sh/python-build-standalone   PSF license, and others for its libraries (python.txt)
+Perl      https://github.com/skaji/relocatable-perl              Artistic License or GPL
+exiftool  https://github.com/exiftool/exiftool                   Artistic License or GPL
+ffmpeg    https://ffmpeg.org, as packed in imageio-ffmpeg on PyPI   GPL
+Exact versions and download addresses are in portable/build.py at https://github.com/rnk-io/phototagger

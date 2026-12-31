@@ -19,7 +19,7 @@
   <button id="rescan" data-hint="Read every photo again, not only new and changed ones. This takes much longer than Scan now, so use it only if the lists look wrong. Planned changes are kept, and no photo is changed." type="button">Rescan everything</button>
   <button id="timeline" data-hint="Add the location history from your phone. For photos without a place, the app then suggests where your phone was at that moment. The file is read on this computer and is not sent anywhere." type="button">Google Timeline…</button>
   <button id="stop" data-hint="Stop the scan after the photos being read right now. What it has read so far is kept. The hourly scans pause too, until you scan again or restart the app." type="button" hidden>Stop scan</button>
-  <button id="quit" data-hint="Stop PhotoTagger. Your records and planned changes are kept, and the hourly scans stop until you start it again. Closing this tab alone leaves it running." type="button">Quit</button>
+  <button id="quit" data-hint="Stop PhotoTagger. You see first what is kept and what is cleared. Closing this tab alone leaves it running." type="button">Quit</button>
   <p id="where" hidden>Folder: <strong id="where-path"></strong> and its subfolders<span id="where-more"></span></p>
   <progress id="progress" aria-label="Scan progress" hidden></progress>
 </header>
@@ -106,7 +106,8 @@
 
 <dialog id="folder-dialog" aria-labelledby="folder-title">
   <h2 id="folder-title">Choose your photo folder</h2>
-  <p>Only the folder you choose and its subfolders are scanned. The scan starts right away and only reads your photos.</p>
+  <p>Only the folder you choose and its subfolders are scanned. Choose one album, or your whole photo folder. The scan starts right away and only reads your photos.</p>
+  <div id="folder-drives" class="drives"></div>
   <form id="folder-form">
     <input id="folder-path" type="text" aria-label="Folder path" autocomplete="off" spellcheck="false">
     <button type="submit" data-hint="Open the folder you typed in the box and list the folders inside it. This does not scan anything yet.">Go</button>

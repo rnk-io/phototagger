@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PhotoTagger</title>
+<style>
+  :root { color-scheme: light dark; font: 1.05rem/1.55 system-ui, sans-serif; }
+  body { max-width: 40rem; margin: 8vh auto; padding: 0 1.25rem; }
+  h1 { margin-bottom: .25rem; }
+  .start { display: inline-block; margin: 1rem 0; padding: .8rem 1.6rem; border-radius: 10px; background: #1f6f54; color: #fff; font-size: 1.2rem; font-weight: 600; text-decoration: none; }
+  .start:focus-visible { outline: 3px solid; outline-offset: 3px; }
+  code { padding: .1rem .35rem; border-radius: 5px; background: light-dark(#e9eeeb, #2a302d); overflow-wrap: anywhere; }
+  section { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid light-dark(#ccd5d0, #3a423e); }
+</style>
+<h1>PhotoTagger</h1>
+<p>Press Start, then choose the folder to scan. If your browser asks, let it open PhotoTagger.</p>
+<a class="start" href="phototagger:start">Start PhotoTagger</a>
+<p>It opens in a new tab after a few seconds. Planned changes last until you press <strong>Quit</strong> there.</p>
+
+<section>
+  <h2>First time on this laptop, or nothing happens?</h2>
+  <p>A browser can't start a program that the laptop doesn't know yet. Open a terminal and run this once. After that, the button works.</p>
+  <p><code id="command">sh start.sh</code></p>
+  <p id="files" hidden>You opened this page through a network location in Files, so the button works only while that location is connected. If this folder is also mounted under <code>/mnt</code>, use the copy of this page there.</p>
+</section>
+<script>
+  const folder = decodeURIComponent(location.pathname).replace(/\/[^/]*$/, "");
+  document.getElementById("files").hidden = !folder.includes("/gvfs/");
+  if (location.protocol === "file:") {
+    document.getElementById("command").textContent = `sh '${folder.replaceAll("'", "'\\''")}/start.sh'`;
+  }
+</script>
+</html>

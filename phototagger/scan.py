@@ -58,11 +58,11 @@ def fingerprint(path: Path, size: int) -> str:
     return digest.hexdigest()
 
 
-def walk(config: Config, settle: bool, result: Result) -> Iterator[Found]:
+def walk(config: Config, settle: bool, result: Result, scope: str = "") -> Iterator[Found]:
     def problem(_: OSError) -> None:
         result.problems += 1
 
-    for folder, subfolders, names in os.walk(config.library, onerror=problem):
+    for folder, subfolders, names in os.walk(config.library / scope, onerror=problem):
         # Dot folders hold trash, Syncthing versions and app data, not photos.
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for name in sorted(names):
@@ -94,19 +94,22 @@ def scan(
     progress: Callable[[str, int, int], None] = lambda step, done, total: None,
     stopping: Callable[[], bool] = lambda: False,
     everything: bool = False,
+    scope: str = "",
 ) -> Result:
     """Read new and changed files, or every file with `everything`. Work done before a stop is kept.
+
+    With `scope`, only that folder inside the library is looked at. The rest keeps its records.
 
     `progress` gets the step ("finding", "reading", "comparing" or "finishing"), files done, and the total (0 if unknown).
     """
     con = db.connect(config.db_path)
     try:
-        return _scan(con, config, progress, stopping, everything)
+        return _scan(con, config, progress, stopping, everything, scope)
     finally:
         con.close()
 
 
-def _scan(con: sqlite3.Connection, config: Config, progress, stopping, everything: bool) -> Result:
+def _scan(con: sqlite3.Connection, config: Config, progress, stopping, everything: bool, scope: str) -> Result:
     library = db.get_state(con, "library")
     if library and library != str(config.library):
         raise ScanError(f"This database belongs to {library}. Use a separate data folder.")
@@ -117,14 +120,19 @@ def _scan(con: sqlite3.Connection, config: Config, progress, stopping, everythin
 
     found = []
     progress("finding", 0, 0)
-    for item in walk(config, settle=not first, result=result):
+    for item in walk(config, settle=not first, result=result, scope=scope):
         if stopping():
             result.stopped = True
             return result  # nothing is stored yet
         found.append(item)
         if len(found) % BATCH == 0:
             progress("finding", len(found), 0)
-    known = {row["path"]: row for row in con.execute("SELECT * FROM files")}
+    known, elsewhere = {}, {}
+    for row in con.execute("SELECT * FROM files"):
+        if not scope or row["path"].startswith(f"{scope}/"):
+            known[row["path"]] = row
+        else:
+            elsewhere.setdefault(row["fingerprint"], []).append(row)
     if not found and not result.still_copying:
         # An unmounted drive looks like an empty folder. Changing nothing is the safe answer.
         raise ScanError("No photos found. Is the drive connected?")
@@ -165,6 +173,9 @@ def _scan(con: sqlite3.Connection, config: Config, progress, stopping, everythin
             if meta is None:  # deleted while we were reading
                 result.problems += 1
                 continue
+            # A file that came from outside the scanned folder keeps its history too.
+            if item.path not in known and print_ in elsewhere and print_ not in vanished:
+                vanished[print_] = [row for row in elsewhere.pop(print_) if not (config.library / row["path"]).exists()]
             _store(con, item, print_, meta, known, vanished, status, result)
             result.checked += 1
         con.commit()
